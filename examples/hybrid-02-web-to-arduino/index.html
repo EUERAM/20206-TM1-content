@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hybrid 02 — Web to Arduino</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Control the light</h1>
+      <p>
+        <button id="led-on">On</button>
+        <button id="led-off">Off</button>
+      </p>
+      <p>
+        <label for="brightness">Brightness</label>
+        <input id="brightness" type="range" min="0" max="255" value="0" />
+      </p>
+      <button id="connect-button">Connect</button>
+    </main>
+
+    <script src="js/simple-web-serial.min.js"></script>
+    <script>
+      const connection = SimpleWebSerial.setupSerialConnection({
+        requestElement: "connect-button",
+        baudRate: 57600,
+      });
+
+      // Send only when the port is open, otherwise the library throws an error
+      function sendToObject(name, value) {
+        console.log("send", name, value);
+        if (connection.ready()) connection.send(name, value);
+      }
+
+      document.querySelector("#led-on").addEventListener("click", () => sendToObject("led", 1));
+      document.querySelector("#led-off").addEventListener("click", () => sendToObject("led", 0));
+
+      const slider = document.querySelector("#brightness");
+      slider.addEventListener("input", () => sendToObject("brightness", Number(slider.value)));
+    </script>
+  </body>
+</html>

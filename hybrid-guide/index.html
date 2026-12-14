@@ -1,0 +1,1305 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Hybrid interaction: connect an Arduino object with a web interface through the Web Serial API, from concept to demo day."
+    />
+    <title>Digital + Tangible Guide — Multimedia Technologies I</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&family=Pacifico&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+    />
+    <link rel="stylesheet" href="../figma-guide/css/style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#content">Skip to guide</a>
+    <input
+      type="checkbox"
+      id="menu-toggle"
+      class="menu-checkbox"
+      aria-label="Show or hide the menu"
+    />
+    <label for="menu-toggle" class="menu-btn" title="Show / hide menu">
+      <i class="fa-solid fa-bars"></i>
+    </label>
+    <label for="menu-toggle" class="menu-backdrop"></label>
+    <div class="layout">
+      <aside class="sidebar" aria-label="Guide contents">
+        <h1 class="sidebar-title">Hybrid <span>Guide</span></h1>
+        <p class="sidebar-context">
+          Hybrid Interaction<br />Multimedia Technologies
+        </p>
+        <p class="sidebar-label">Guide contents</p>
+        <nav>
+          <h3>1 · Thinking hybrid</h3>
+          <a href="#what-hybrid">What hybrid interaction is</a>
+          <a href="#hybrid-patterns">Hybrid patterns</a>
+          <a href="#design-questions">Questions before you build</a>
+
+          <h3>2 · The bridge</h3>
+          <a href="#serial-bridge">Serial as the bridge</a>
+          <a href="#bridge-options">Other bridges</a>
+          <a href="#requirements">Browser and set-up rules</a>
+
+          <h3>3 · Simple Web Serial</h3>
+          <a href="#sws-install">Install the two halves</a>
+          <a href="#arduino-to-web">Arduino → web</a>
+          <a href="#web-to-arduino">Web → Arduino</a>
+          <a href="#data-types">What you can send</a>
+
+          <h3>4 · Designing the messages</h3>
+          <a href="#event-list">The event list</a>
+          <a href="#send-on-change">Send on change</a>
+          <a href="#shared-state">Shared state</a>
+
+          <h3>5 · The web side</h3>
+          <a href="#connect-ui">Connect button and status</a>
+          <a href="#mapping-values">From values to visuals</a>
+          <a href="#simulation-mode">Simulation mode</a>
+
+          <h3>6 · The physical side</h3>
+          <a href="#arduino-loop">A loop that never blocks</a>
+          <a href="#no-debug-prints">Debugging without Serial.print</a>
+          <a href="#actuators-from-web">Actuators driven by the web</a>
+
+          <h3>7 · Integration and debugging</h3>
+          <a href="#debug-method">A debugging method</a>
+          <a href="#troubleshooting">Troubleshooting table</a>
+
+          <h3>8 · Finishing</h3>
+          <a href="#presentation-mode">Presentation mode</a>
+          <a href="#demo-checklist">Demo-day checklist</a>
+
+          <h3>Appendices</h3>
+          <a href="#appendix-a">A · Starter template</a>
+          <a href="#appendix-b">B · Function reference</a>
+          <a href="#appendix-c">C · References</a>
+        </nav>
+        <p class="sidebar-note">
+          Need a refresher on sensors or JavaScript? See the
+          <a href="../arduino-guide/index.html">Arduino guide</a> and the
+          <a href="../js-guide/index.html">JavaScript guide</a>.
+        </p>
+      </aside>
+
+      <div class="content">
+        <main id="content">
+          <section class="hero">
+            <p class="eyebrow">Module 3 · Hybrid Interaction</p>
+            <h1>Make the screen and the object <span>talk to each other.</span></h1>
+            <p class="hero-copy">
+              Connect an Arduino object with a web page in real time, design
+              the messages between them, and turn two prototypes into one
+              experience.
+            </p>
+          </section>
+
+          <!-- ============================================================ -->
+          <!-- Chapter 1 — Thinking hybrid                                  -->
+          <!-- ============================================================ -->
+
+          <section class="lesson" id="what-hybrid">
+            <p class="eyebrow">Chapter 1 · Thinking hybrid · 1.1</p>
+            <h2>What hybrid interaction is</h2>
+            <div class="split">
+              <div class="split-text">
+                <p>
+                  In Module 1 you designed for <strong>screens</strong>. In
+                  Module 2 you made <strong>objects</strong> sense and respond.
+                  A <strong>hybrid interaction</strong> joins both: the body
+                  acts on an object, the screen answers, and the screen can
+                  change the object back.
+                </p>
+                <p>
+                  The two halves are connected by a cable and a stream of short
+                  messages called <strong>events</strong>. Each event has a
+                  name and a value, such as <code>"light", 72</code>.
+                </p>
+                <p>
+                  The test of a hybrid project is simple:
+                  <strong>if you unplug one half, the experience should
+                  stop making sense.</strong> If the screen only repeats what
+                  the object already shows, or the object is just a fancy
+                  mouse, it is not hybrid yet.
+                </p>
+              </div>
+              <div class="split-media">
+                <figure class="interface-figure figure-small">
+                  <img
+                    src="img/hybrid-loop.svg"
+                    alt="Diagram: a person acts on an object with sensors, an Arduino and actuators; the object sends an event to a web page through USB and Web Serial; the web page sends an event back to drive an actuator."
+                    width="560"
+                    height="260"
+                    loading="lazy"
+                  />
+                  <figcaption>
+                    Original illustration: the hybrid loop.
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
+          </section>
+
+          <section class="lesson" id="hybrid-patterns">
+            <p class="eyebrow">1.2 · Thinking hybrid</p>
+            <h2>Hybrid patterns</h2>
+            <p>
+              Most hybrid projects mix a few recurring patterns. Use them to
+              think about what each half does best.
+            </p>
+            <div class="system-list">
+              <article>
+                <span>01</span>
+                <div>
+                  <h3>Object as controller</h3>
+                  <p>
+                    A physical action drives the screen: squeezing, tilting,
+                    knocking, placing a tagged object. The body does something
+                    a mouse cannot. <em>Think: a drum pad that plays visuals.</em>
+                  </p>
+                </div>
+              </article>
+              <article>
+                <span>02</span>
+                <div>
+                  <h3>Screen as remote</h3>
+                  <p>
+                    The interface controls the world: a slider moves a motor,
+                    a colour picker paints an LED strip. The screen gives
+                    precision and information; the object gives presence.
+                  </p>
+                </div>
+              </article>
+              <article>
+                <span>03</span>
+                <div>
+                  <h3>Mirrored state</h3>
+                  <p>
+                    Both halves show the same state in their own language: a
+                    game where the screen shows the score and the object
+                    glows red when time runs out.
+                  </p>
+                </div>
+              </article>
+              <article>
+                <span>04</span>
+                <div>
+                  <h3>Data physicalisation</h3>
+                  <p>
+                    The web brings data (a timer, an API, a story) and the
+                    object makes it felt: a flower that closes as the noise
+                    level on the screen rises.
+                  </p>
+                </div>
+              </article>
+              <article>
+                <span>05</span>
+                <div>
+                  <h3>Narrative split</h3>
+                  <p>
+                    The story lives on the screen, the clues live in the
+                    object (or the other way round). An escape-room puzzle or
+                    a museum exhibit often works like this.
+                  </p>
+                </div>
+              </article>
+            </div>
+          </section>
+
+          <section class="lesson" id="design-questions">
+            <p class="eyebrow">1.3 · Thinking hybrid</p>
+            <h2>Questions before you build</h2>
+            <ul class="checklist">
+              <li>Who is the user, where are they, and for how long?</li>
+              <li>What does the <strong>body</strong> do that a mouse cannot?</li>
+              <li>What does the <strong>screen</strong> show that the object cannot?</li>
+              <li>What breaks if you remove the screen? And the object?</li>
+              <li>What are the <strong>states</strong> (waiting, playing, finished, disconnected)?</li>
+              <li>How does a first-time user know what to do in 5 seconds?</li>
+            </ul>
+            <p class="note">
+              <strong>Tip:</strong> draw the loop before you write code: body
+              → sensor → event → screen → event → actuator → body. Every arrow
+              you draw becomes a line in your event list (chapter 4).
+            </p>
+          </section>
+
+          <!-- ============================================================ -->
+          <!-- Chapter 2 — The bridge                                       -->
+          <!-- ============================================================ -->
+
+          <section class="lesson" id="serial-bridge">
+            <p class="eyebrow">Chapter 2 · The bridge · 2.1</p>
+            <h2>Serial as the bridge</h2>
+            <p>
+              You already used <strong>Serial</strong> in Module 2: the
+              Arduino sends text through the USB cable and the Serial Monitor
+              shows it. The <strong>Web Serial API</strong> lets a web page
+              do what the Serial Monitor does: open the port, read what the
+              board sends, and write back.
+            </p>
+            <p>
+              Reading raw text means splitting lines and converting strings to
+              numbers. To skip that, this module uses
+              <strong>SimpleWebSerial</strong>, a small library with two
+              halves (one for Arduino, one for JavaScript) that send named
+              events, like <code>addEventListener</code> in the browser.
+            </p>
+            <div class="compare-grid">
+              <article class="compare-card">
+                <h3>Raw Serial</h3>
+                <p>
+                  <code>Serial.println(value)</code> on the board, then read
+                  bytes, decode text and split lines in JavaScript.
+                </p>
+                <p class="example">Think: full control, more code.</p>
+              </article>
+              <article class="compare-card">
+                <h3>SimpleWebSerial</h3>
+                <p>
+                  <code>WebSerial.send("light", value)</code> on the board,
+                  <code>connection.on("light", …)</code> in JavaScript.
+                </p>
+                <p class="example">Think: events with names, less code.</p>
+              </article>
+            </div>
+          </section>
+
+          <section class="lesson" id="bridge-options">
+            <p class="eyebrow">2.2 · The bridge</p>
+            <h2>Other bridges</h2>
+            <p>
+              Web Serial over USB is the default for this module: it is
+              reliable, needs no network and works with both school boards.
+              The others are possible if you agree them with your professor.
+            </p>
+            <div class="table-wrap">
+              <table class="data-table">
+                <tr>
+                  <th>Bridge</th>
+                  <th>Board</th>
+                  <th>Good for</th>
+                  <th>Watch out</th>
+                </tr>
+                <tr>
+                  <td><strong>Web Serial (USB)</strong></td>
+                  <td>Uno, MKR WiFi 1010</td>
+                  <td>Installations next to a laptop; the course default</td>
+                  <td>Needs a cable; Chromium browsers or recent Firefox</td>
+                </tr>
+                <tr>
+                  <td>Web Bluetooth (BLE)</td>
+                  <td>MKR WiFi 1010 (<code>ArduinoBLE</code>)</td>
+                  <td>Wireless objects, wearables</td>
+                  <td>More code; pairing can be unreliable in a busy room</td>
+                </tr>
+                <tr>
+                  <td>Wi-Fi (WebSockets or HTTP)</td>
+                  <td>MKR WiFi 1010 (<code>WiFiNINA</code>)</td>
+                  <td>Objects far from the screen, several screens</td>
+                  <td>Needs a network you control; school Wi-Fi may block it</td>
+                </tr>
+                <tr>
+                  <td>p5.webserial</td>
+                  <td>Any</td>
+                  <td>Projects whose web side is a p5.js sketch</td>
+                  <td>You parse text yourself</td>
+                </tr>
+              </table>
+            </div>
+          </section>
+
+          <section class="lesson" id="requirements">
+            <p class="eyebrow">2.3 · The bridge</p>
+            <h2>Browser and set-up rules</h2>
+            <div class="system-list">
+              <article>
+                <span>01</span>
+                <div>
+                  <h3>Use a desktop browser that supports it</h3>
+                  <p>
+                    Chrome, Edge and Opera on a laptop support Web Serial;
+                    Firefox does from version 151. Safari and phones do not,
+                    so your demo runs on a laptop.
+                  </p>
+                </div>
+              </article>
+              <article>
+                <span>02</span>
+                <div>
+                  <h3>Serve the page from a safe address</h3>
+                  <p>
+                    The API only works on <code>https://</code> pages,
+                    <code>localhost</code> (VS Code Live Server) or a file
+                    opened from your disk. GitHub Pages is
+                    <code>https://</code>, so it works too.
+                  </p>
+                </div>
+              </article>
+              <article>
+                <span>03</span>
+                <div>
+                  <h3>A click opens the port</h3>
+                  <p>
+                    For privacy, the browser only shows the port picker after
+                    a user action. Your page needs a
+                    <strong>Connect</strong> button.
+                  </p>
+                </div>
+              </article>
+              <article>
+                <span>04</span>
+                <div>
+                  <h3>One program per port</h3>
+                  <p>
+                    Close the Arduino IDE's Serial Monitor and Plotter, and
+                    any other tab using the board. Uploading a sketch also
+                    needs the port: disconnect the page first.
+                  </p>
+                </div>
+              </article>
+              <article>
+                <span>05</span>
+                <div>
+                  <h3>Same speed on both sides</h3>
+                  <p>
+                    The baud rate in <code>Serial.begin()</code> must match
+                    the one in JavaScript. This guide uses
+                    <code>57600</code>, the library default.
+                  </p>
+                </div>
+              </article>
+            </div>
+            <p class="note">
+              <strong>Tip:</strong> test support in the console with
+              <code>"serial" in navigator</code>. It returns
+              <code>true</code> when the browser can use Web Serial.
+            </p>
+          </section>
+
+          <!-- ============================================================ -->
+          <!-- Chapter 3 — Simple Web Serial                                -->
+          <!-- ============================================================ -->
+
+          <section class="lesson" id="sws-install">
+            <p class="eyebrow">Chapter 3 · Simple Web Serial · 3.1</p>
+            <h2>Install the two halves</h2>
+            <div class="table-wrap">
+              <table class="data-table">
+                <tr>
+                  <th>Step</th>
+                  <th>Action</th>
+                  <th>How</th>
+                </tr>
+                <tr>
+                  <td>1</td>
+                  <td><strong>Arduino library</strong></td>
+                  <td>
+                    Arduino IDE → Library Manager → search
+                    <code>Simple Web Serial</code> → Install. Accept its
+                    dependency <code>Arduino_JSON</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td>2</td>
+                  <td><strong>JavaScript file</strong></td>
+                  <td>
+                    Copy <code>simple-web-serial.min.js</code> from the
+                    course examples into your <code>web/js/</code> folder.
+                  </td>
+                </tr>
+                <tr>
+                  <td>3</td>
+                  <td><strong>Link it</strong></td>
+                  <td>
+                    Add
+                    <code>&lt;script src="js/simple-web-serial.min.js"&gt;&lt;/script&gt;</code>
+                    before your own script.
+                  </td>
+                </tr>
+                <tr>
+                  <td>4</td>
+                  <td><strong>Test</strong></td>
+                  <td>
+                    Run the example in
+                    <code>examples/hybrid-01-arduino-to-web</code> before
+                    writing your own code.
+                  </td>
+                </tr>
+              </table>
+            </div>
+          </section>
+
+          <section class="lesson" id="arduino-to-web">
+            <p class="eyebrow">3.2 · Simple Web Serial</p>
+            <h2>Arduino → web</h2>
+            <p>
+              The board <strong>sends</strong> an event with a name and a
+              value. The page <strong>listens</strong> for that name. Here a
+              potentiometer on <code>A0</code> changes the page's background.
+            </p>
+            <h3 class="subheading">Arduino</h3>
+            <pre><code>#include &lt;SimpleWebSerial.h&gt;
+
+SimpleWebSerial WebSerial;
+const int potPin = A0;
+
+void setup() {
+  Serial.begin(57600);                       // same speed as the web page
+}
+
+void loop() {
+  int level = map(analogRead(potPin), 0, 1023, 0, 100);  // 0–100 %
+  WebSerial.send("level", level);
+  delay(50);                                 // about 20 messages a second
+}</code></pre>
+            <h3 class="subheading">Web page</h3>
+            <pre><code>&lt;button id="connect-button"&gt;Connect&lt;/button&gt;
+&lt;script src="js/simple-web-serial.min.js"&gt;&lt;/script&gt;
+&lt;script&gt;
+  const connection = SimpleWebSerial.setupSerialConnection({
+    requestElement: "connect-button",  // the click that opens the port picker
+    baudRate: 57600,
+  });
+
+  connection.on("level", (value) =&gt; {
+    document.body.style.backgroundColor = `hsl(250, 80%, ${value}%)`;
+  });
+&lt;/script&gt;</code></pre>
+            <p class="note">
+              <strong>Tip:</strong> map values on the Arduino to a range that
+              makes sense on the web (0–100 for percentages, 0–360 for hue).
+              A lightness above 100% does nothing in CSS.
+            </p>
+          </section>
+
+          <section class="lesson" id="web-to-arduino">
+            <p class="eyebrow">3.3 · Simple Web Serial</p>
+            <h2>Web → Arduino</h2>
+            <p>
+              The other direction mirrors the first: the page
+              <strong>sends</strong>, the board <strong>listens</strong> with
+              a callback function. The board only notices new messages when
+              you call <code>WebSerial.check()</code>, so call it in every
+              loop.
+            </p>
+            <h3 class="subheading">Web page</h3>
+            <pre><code>&lt;button id="led-on"&gt;Light on&lt;/button&gt;
+&lt;button id="led-off"&gt;Light off&lt;/button&gt;
+
+&lt;script&gt;
+  document.querySelector("#led-on").addEventListener("click", () =&gt; {
+    connection.send("led", 1);
+  });
+  document.querySelector("#led-off").addEventListener("click", () =&gt; {
+    connection.send("led", 0);
+  });
+&lt;/script&gt;</code></pre>
+            <h3 class="subheading">Arduino</h3>
+            <pre><code>#include &lt;SimpleWebSerial.h&gt;
+
+SimpleWebSerial WebSerial;
+const int ledPin = 9;
+
+void onLed(JSONVar data) {        // runs when the page sends "led"
+  int state = (int) data;         // convert the received value to a number
+  digitalWrite(ledPin, state == 1 ? HIGH : LOW);
+}
+
+void setup() {
+  Serial.begin(57600);
+  pinMode(ledPin, OUTPUT);
+  WebSerial.on("led", onLed);     // register the listener once
+}
+
+void loop() {
+  WebSerial.check();              // read new messages from the page
+  delay(5);
+}</code></pre>
+          </section>
+
+          <section class="lesson" id="data-types">
+            <p class="eyebrow">3.4 · Simple Web Serial</p>
+            <h2>What you can send</h2>
+            <p>
+              Events carry a number, a string, an array or a JSON object. On
+              the Arduino side the value arrives as a <code>JSONVar</code>;
+              cast it to the type you expect.
+            </p>
+            <div class="table-wrap">
+              <table class="data-table">
+                <tr>
+                  <th>Value</th>
+                  <th>JavaScript</th>
+                  <th>Arduino (receiving)</th>
+                </tr>
+                <tr>
+                  <td>Number</td>
+                  <td><code>connection.send("speed", 120)</code></td>
+                  <td><code>int speed = (int) data;</code></td>
+                </tr>
+                <tr>
+                  <td>String</td>
+                  <td><code>connection.send("mode", "night")</code></td>
+                  <td><code>String mode = (const char*) data;</code></td>
+                </tr>
+                <tr>
+                  <td>Array</td>
+                  <td><code>connection.send("rgb", [255, 80, 0])</code></td>
+                  <td><code>int r = (int) data[0];</code></td>
+                </tr>
+                <tr>
+                  <td>Object</td>
+                  <td><code>connection.send("servo", { angle: 90 })</code></td>
+                  <td><code>int a = (int) data["angle"];</code></td>
+                </tr>
+              </table>
+            </div>
+            <p class="note">
+              <strong>Tip:</strong> prefer several small events with numbers
+              (<code>"hue"</code>, <code>"speed"</code>) over one big object.
+              They are faster, easier to debug and use less memory on the
+              Uno.
+            </p>
+          </section>
+
+          <!-- ============================================================ -->
+          <!-- Chapter 4 — Designing the messages                           -->
+          <!-- ============================================================ -->
+
+          <section class="lesson" id="event-list">
+            <p class="eyebrow">Chapter 4 · Designing the messages · 4.1</p>
+            <h2>The event list</h2>
+            <p>
+              The <strong>event list</strong> is the contract between the
+              digital and the tangible branch. Write it in your README before
+              coding, so both halves can be built in parallel and still fit.
+            </p>
+            <div class="table-wrap">
+              <table class="data-table">
+                <tr>
+                  <th>Event</th>
+                  <th>Direction</th>
+                  <th>Value</th>
+                  <th>When</th>
+                  <th>Effect</th>
+                </tr>
+                <tr>
+                  <td><code>hello</code></td>
+                  <td>web → Arduino</td>
+                  <td>none (<code>0</code>)</td>
+                  <td>Right after connecting</td>
+                  <td>Arduino answers with its current state</td>
+                </tr>
+                <tr>
+                  <td><code>state</code></td>
+                  <td>both</td>
+                  <td><code>"idle"</code>, <code>"play"</code>, <code>"end"</code></td>
+                  <td>When the state changes</td>
+                  <td>Screen and object switch scene</td>
+                </tr>
+                <tr>
+                  <td><code>pressure</code></td>
+                  <td>Arduino → web</td>
+                  <td>0–100</td>
+                  <td>When it changes by 2 or more</td>
+                  <td>Circle grows on screen</td>
+                </tr>
+                <tr>
+                  <td><code>hue</code></td>
+                  <td>web → Arduino</td>
+                  <td>0–255</td>
+                  <td>When the user moves the slider</td>
+                  <td>LED strip colour</td>
+                </tr>
+              </table>
+            </div>
+            <ul>
+              <li>
+                Names are short, lower case, in English, and the same on
+                both sides. A typo means silence, not an error.
+              </li>
+              <li>
+                Give every value a <strong>range</strong> and stick to it.
+              </li>
+              <li>
+                Name events after <em>meaning</em> (<code>pressure</code>)
+                rather than hardware (<code>a0</code>), so you can swap the
+                sensor later.
+              </li>
+            </ul>
+          </section>
+
+          <section class="lesson" id="send-on-change">
+            <p class="eyebrow">4.2 · Designing the messages</p>
+            <h2>Send on change</h2>
+            <p>
+              Sending a value in every loop floods the cable and makes the
+              page lag. Send only when the value has changed enough, and not
+              more than about 30 times a second.
+            </p>
+            <pre><code>int lastSent = -1;
+unsigned long lastTime = 0;
+
+void loop() {
+  WebSerial.check();
+
+  int pressure = map(analogRead(A0), 0, 1023, 0, 100);
+  bool changed = abs(pressure - lastSent) &gt;= 2;     // ignore tiny noise
+  bool waited  = millis() - lastTime &gt;= 30;         // max ~33 per second
+
+  if (changed &amp;&amp; waited) {
+    WebSerial.send("pressure", pressure);
+    lastSent = pressure;
+    lastTime = millis();
+  }
+}</code></pre>
+            <p>
+              Smooth noisy sensors before sending (averages, thresholds and
+              hysteresis are in the
+              <a href="../arduino-guide/index.html#smoothing">Arduino guide</a>).
+              Buttons send one event per press, using
+              <a href="../arduino-guide/index.html#edge-detection">edge detection</a>,
+              not one per loop while held.
+            </p>
+          </section>
+
+          <section class="lesson" id="shared-state">
+            <p class="eyebrow">4.3 · Designing the messages</p>
+            <h2>Shared state</h2>
+            <p>
+              When both halves show the same state, decide
+              <strong>who owns it</strong>. Only the owner changes it; the
+              other half asks for changes and follows what the owner
+              announces.
+            </p>
+            <div class="compare-grid">
+              <article class="compare-card">
+                <h3>The web owns the state</h3>
+                <p>
+                  Good when the logic is complex (levels, timers, scores).
+                  The Arduino sends inputs and obeys
+                  <code>state</code> events.
+                </p>
+                <p class="example">Think: a quiz with a physical buzzer.</p>
+              </article>
+              <article class="compare-card">
+                <h3>The Arduino owns the state</h3>
+                <p>
+                  Good when the object must work alone or react instantly
+                  (a lock, a safety stop). The web shows what it receives.
+                </p>
+                <p class="example">Think: a puzzle box with a screen.</p>
+              </article>
+            </div>
+            <p class="note">
+              <strong>Tip:</strong> the Uno restarts when the page connects,
+              and the page may reload during a demo. Use the
+              <code>hello</code> event to resynchronise: the page says hello,
+              the owner replies with the current state.
+            </p>
+          </section>
+
+          <!-- ============================================================ -->
+          <!-- Chapter 5 — The web side                                     -->
+          <!-- ============================================================ -->
+
+          <section class="lesson" id="connect-ui">
+            <p class="eyebrow">Chapter 5 · The web side · 5.1</p>
+            <h2>Connect button and status</h2>
+            <p>
+              Design the connection as part of your interface, with its own
+              state in Figma: <em>disconnected</em>, <em>connected</em>. The
+              library's <code>ready()</code> method tells you whether the
+              port is open.
+            </p>
+            <pre><code>&lt;button id="connect-button" class="connect"&gt;Connect your object&lt;/button&gt;
+&lt;p id="status" class="status is-off"&gt;Object not connected&lt;/p&gt;
+
+&lt;script&gt;
+  const status = document.querySelector("#status");
+  let wasReady = false;
+
+  setInterval(() =&gt; {
+    const ready = connection.ready();
+    if (ready &amp;&amp; !wasReady) {
+      status.textContent = "Object connected";
+      status.classList.replace("is-off", "is-on");
+      document.querySelector("#connect-button").hidden = true;
+      setTimeout(() =&gt; connection.send("hello", 0), 2000); // Uno restarts first
+    }
+    wasReady = ready;
+  }, 500);
+&lt;/script&gt;</code></pre>
+            <p class="note">
+              <strong>Tip:</strong> the Uno resets when the port opens and
+              needs about 2 seconds before it can listen. The MKR does not
+              reset. Waiting before <code>hello</code> works for both.
+            </p>
+          </section>
+
+          <section class="lesson" id="mapping-values">
+            <p class="eyebrow">5.2 · The web side</p>
+            <h2>From values to visuals</h2>
+            <p>
+              Keep JavaScript small: write incoming values into
+              <strong>CSS custom properties</strong> and let your CSS do the
+              design work, the way your Figma file defines it.
+            </p>
+            <pre><code>connection.on("pressure", (value) =&gt; {
+  document.documentElement.style.setProperty("--pressure", value / 100);
+});
+
+connection.on("state", (state) =&gt; {
+  document.body.dataset.state = state;        // &lt;body data-state="play"&gt;
+});</code></pre>
+            <pre><code>.circle {
+  transform: scale(calc(0.5 + var(--pressure, 0)));
+  transition: transform 0.1s ease-out;        /* smooths small jumps */
+}
+
+body[data-state="end"] .circle {
+  background: var(--accent);
+}</code></pre>
+            <ul>
+              <li>
+                <strong>Sound and video:</strong> map a value to
+                <code>audio.volume</code> (0–1) or
+                <code>video.playbackRate</code>; start playback from a user
+                click first, because browsers block autoplay with sound.
+              </li>
+              <li>
+                <strong>Classes for moments:</strong> add a class for one-off
+                events (<code>"knock"</code>) and remove it when the animation
+                ends.
+              </li>
+              <li>
+                <strong>Canvas or p5.js</strong> for drawings that change
+                every frame; store the latest value in a variable and read it
+                in the draw loop.
+              </li>
+            </ul>
+          </section>
+
+          <section class="lesson" id="simulation-mode">
+            <p class="eyebrow">5.3 · The web side</p>
+            <h2>Simulation mode</h2>
+            <p>
+              The web branch should not wait for the hardware. Put the
+              reaction to each event in a <strong>function</strong>, then
+              call it both from the serial listener and from the keyboard.
+              The same functions work on GitHub Pages without the object.
+            </p>
+            <pre><code>function showPressure(value) {
+  document.documentElement.style.setProperty("--pressure", value / 100);
+}
+
+connection.on("pressure", showPressure);        // real object
+
+// Simulated object: arrow keys change the pressure, K fakes a knock
+let fakePressure = 0;
+document.addEventListener("keydown", (event) =&gt; {
+  if (event.key === "ArrowUp")   fakePressure = Math.min(100, fakePressure + 10);
+  if (event.key === "ArrowDown") fakePressure = Math.max(0, fakePressure - 10);
+  if (event.key === "k")         showKnock();
+  showPressure(fakePressure);
+});</code></pre>
+            <p class="note">
+              <strong>Tip:</strong> for outgoing events, log them while
+              testing: <code>console.log("send", name, value)</code> before
+              <code>connection.send()</code>, so you can check them without
+              the board.
+            </p>
+          </section>
+
+          <!-- ============================================================ -->
+          <!-- Chapter 6 — The physical side                                -->
+          <!-- ============================================================ -->
+
+          <section class="lesson" id="arduino-loop">
+            <p class="eyebrow">Chapter 6 · The physical side · 6.1</p>
+            <h2>A loop that never blocks</h2>
+            <p>
+              <code>WebSerial.check()</code> only reads messages when the
+              loop reaches it. A <code>delay(1000)</code> or a long
+              <code>for</code> animation makes the object deaf for that time.
+              Use <code>millis()</code> for everything that waits
+              (<a href="../arduino-guide/index.html#millis">Arduino guide</a>).
+            </p>
+            <pre><code>void loop() {
+  WebSerial.check();      // 1. listen to the web
+  readSensors();          // 2. read inputs, send events if they changed
+  updateOutputs();        // 3. move servos, animate LEDs, one small step
+}                         // no long delay() anywhere</code></pre>
+            <ul>
+              <li>
+                Split the sketch into functions with clear names; they match
+                the rows of your event list.
+              </li>
+              <li>
+                LED animations: one frame per loop with
+                <code>EVERY_N_MILLISECONDS</code> (FastLED), not a
+                <code>for</code> loop with <code>delay()</code>.
+              </li>
+              <li>
+                Servos: move towards a target a few degrees per loop instead
+                of jumping, so the motion looks designed.
+              </li>
+            </ul>
+          </section>
+
+          <section class="lesson" id="no-debug-prints">
+            <p class="eyebrow">6.2 · The physical side</p>
+            <h2>Debugging without Serial.print</h2>
+            <p>
+              The cable now carries events in a format the library
+              understands. A stray <code>Serial.println("hello")</code> is
+              not an event, so the page cannot read it. Two ways to debug:
+            </p>
+            <div class="compare-grid">
+              <article class="compare-card">
+                <h3>Before connecting the web</h3>
+                <p>
+                  Test each sensor and actuator alone with a separate test
+                  sketch and the Serial Monitor, as in Module 2.
+                </p>
+                <p class="example">Think: one sketch per component.</p>
+              </article>
+              <article class="compare-card">
+                <h3>With the web connected</h3>
+                <p>
+                  Send a <code>debug</code> event and print it in the
+                  browser console:
+                  <code>connection.on("debug", console.log)</code>.
+                </p>
+                <p class="example">Think: the console is your new monitor.</p>
+              </article>
+            </div>
+            <pre><code>WebSerial.send("debug", "button pressed, count = " + String(count));</code></pre>
+          </section>
+
+          <section class="lesson" id="actuators-from-web">
+            <p class="eyebrow">6.3 · The physical side</p>
+            <h2>Actuators driven by the web</h2>
+            <p>
+              Callbacks should be short: store the new value and let the
+              loop do the work. This keeps the board responsive and lets
+              animations run between messages.
+            </p>
+            <pre><code>#include &lt;Servo.h&gt;
+#include &lt;SimpleWebSerial.h&gt;
+
+SimpleWebSerial WebSerial;
+Servo arm;
+int targetAngle = 90;
+int currentAngle = 90;
+unsigned long lastStep = 0;
+
+void onAngle(JSONVar data) {
+  targetAngle = constrain((int) data, 0, 180);   // only store it
+}
+
+void setup() {
+  Serial.begin(57600);
+  arm.attach(9);
+  WebSerial.on("angle", onAngle);
+}
+
+void loop() {
+  WebSerial.check();
+  if (millis() - lastStep &gt;= 15 &amp;&amp; currentAngle != targetAngle) {
+    currentAngle += (targetAngle &gt; currentAngle) ? 1 : -1;  // one degree per step
+    arm.write(currentAngle);
+    lastStep = millis();
+  }
+}</code></pre>
+            <p class="note">
+              <strong>Warning:</strong> motors and LED strips need their own
+              power supply with a shared ground. Powered from USB alone they
+              can reset the board, which drops the connection
+              (<a href="../arduino-guide/index.html#power-distribution">Arduino guide</a>).
+            </p>
+          </section>
+
+          <!-- ============================================================ -->
+          <!-- Chapter 7 — Integration and debugging                        -->
+          <!-- ============================================================ -->
+
+          <section class="lesson" id="debug-method">
+            <p class="eyebrow">Chapter 7 · Integration and debugging · 7.1</p>
+            <h2>A debugging method</h2>
+            <p>
+              When the two halves meet, problems can be in the object, the
+              cable, the page or the event names. Test one link at a time.
+            </p>
+            <div class="table-wrap">
+              <table class="data-table">
+                <tr>
+                  <th>Step</th>
+                  <th>Action</th>
+                  <th>How</th>
+                </tr>
+                <tr>
+                  <td>1</td>
+                  <td><strong>Object alone</strong></td>
+                  <td>Each component works with its test sketch and the Serial Monitor.</td>
+                </tr>
+                <tr>
+                  <td>2</td>
+                  <td><strong>Page alone</strong></td>
+                  <td>Everything reacts in simulation mode.</td>
+                </tr>
+                <tr>
+                  <td>3</td>
+                  <td><strong>Arduino → web</strong></td>
+                  <td>
+                    Turn on <code>logIncomingSerialData: true</code> in
+                    <code>setupSerialConnection</code> and watch the console.
+                  </td>
+                </tr>
+                <tr>
+                  <td>4</td>
+                  <td><strong>Web → Arduino</strong></td>
+                  <td>
+                    Answer every received event with a <code>debug</code>
+                    event, or blink the built-in LED in the callback.
+                  </td>
+                </tr>
+                <tr>
+                  <td>5</td>
+                  <td><strong>Both at once</strong></td>
+                  <td>Run the full experience for 10 minutes without touching the laptop.</td>
+                </tr>
+              </table>
+            </div>
+          </section>
+
+          <section class="lesson" id="troubleshooting">
+            <p class="eyebrow">7.2 · Integration and debugging</p>
+            <h2>Troubleshooting table</h2>
+            <div class="table-wrap">
+              <table class="data-table">
+                <tr>
+                  <th>Symptom</th>
+                  <th>Likely cause</th>
+                  <th>Fix</th>
+                </tr>
+                <tr>
+                  <td>"Failed to open serial port"</td>
+                  <td>Port in use</td>
+                  <td>Close the Serial Monitor, other tabs, and the IDE's upload.</td>
+                </tr>
+                <tr>
+                  <td>No port in the picker</td>
+                  <td>Cable, driver or browser</td>
+                  <td>Try a data USB cable (not charge-only) and Chrome; check the IDE sees the board.</td>
+                </tr>
+                <tr>
+                  <td>Connected, nothing arrives</td>
+                  <td>Different event names or baud rate</td>
+                  <td>Compare names letter by letter; both sides at <code>57600</code>.</td>
+                </tr>
+                <tr>
+                  <td>Console warns about unknown events</td>
+                  <td>The board sends an event you do not listen to</td>
+                  <td>Add <code>connection.on()</code> or remove the <code>send()</code>.</td>
+                </tr>
+                <tr>
+                  <td>Board ignores the page</td>
+                  <td>Missing <code>WebSerial.check()</code> or a blocking <code>delay()</code></td>
+                  <td>Call <code>check()</code> every loop; replace long delays with <code>millis()</code>.</td>
+                </tr>
+                <tr>
+                  <td>Page lags, values arrive late</td>
+                  <td>Flooding the cable</td>
+                  <td>Send on change, at most about 30 times a second.</td>
+                </tr>
+                <tr>
+                  <td>Values jump around</td>
+                  <td>Sensor noise or floating input</td>
+                  <td>Average readings, add a threshold, check pull-up or pull-down resistors.</td>
+                </tr>
+                <tr>
+                  <td>Connection drops when a motor or strip turns on</td>
+                  <td>The board resets from a power dip</td>
+                  <td>External supply, shared ground, capacitor across the supply.</td>
+                </tr>
+                <tr>
+                  <td>States out of sync after a reload</td>
+                  <td>No resynchronisation</td>
+                  <td>Use the <code>hello</code> event (4.3).</td>
+                </tr>
+              </table>
+            </div>
+          </section>
+
+          <!-- ============================================================ -->
+          <!-- Chapter 8 — Finishing                                        -->
+          <!-- ============================================================ -->
+
+          <section class="lesson" id="presentation-mode">
+            <p class="eyebrow">Chapter 8 · Finishing · 8.1</p>
+            <h2>Presentation mode</h2>
+            <p>
+              On demo day the laptop should disappear: only the object and
+              the interface remain.
+            </p>
+            <ul>
+              <li>
+                <strong>Full screen:</strong> press <code>F11</code> (Windows)
+                or <code>Ctrl + Cmd + F</code> (Mac), or call
+                <code>document.documentElement.requestFullscreen()</code> from
+                your Connect button.
+              </li>
+              <li>
+                <strong>One click to start:</strong> make the Connect button
+                look like the start of the experience ("Touch to begin").
+                Chrome remembers the port you allowed, so later connections
+                are quicker.
+              </li>
+              <li>
+                <strong>Idle state:</strong> after some time with no input,
+                go back to an attract screen that shows what to do.
+              </li>
+              <li>
+                <strong>Hide the cursor</strong> in the kiosk view with
+                <code>cursor: none</code> if users never touch the laptop.
+              </li>
+              <li>
+                <strong>Power settings:</strong> turn off screen sleep and
+                notifications, and plug in the charger.
+              </li>
+            </ul>
+          </section>
+
+          <section class="lesson" id="demo-checklist">
+            <p class="eyebrow">8.2 · Finishing</p>
+            <h2>Demo-day checklist</h2>
+            <ul class="checklist">
+              <li>Electronics hidden; cables secured with strain relief.</li>
+              <li>The object survives being picked up, pressed or shaken.</li>
+              <li>Spare USB cable, spare batteries, the sketch uploaded.</li>
+              <li>The page opened from GitHub Pages or <code>localhost</code>, not a random folder.</li>
+              <li>Volume set, browser zoom at 100%, bookmarks bar hidden.</li>
+              <li>Plan B: simulation mode ready if the hardware fails.</li>
+              <li>A first-time user tried it without explanation.</li>
+              <li>README, wiring diagram, video and event list in the repo.</li>
+            </ul>
+          </section>
+
+          <!-- ============================================================ -->
+          <!-- Appendices                                                   -->
+          <!-- ============================================================ -->
+
+          <section class="lesson" id="appendix-a">
+            <p class="eyebrow">Appendix A</p>
+            <h2>Starter template</h2>
+            <p>
+              A two-way starting point: a button on the object changes the
+              page, a slider on the page dims an LED, and both share a
+              <code>state</code>. The full files are in
+              <code>examples/hybrid-03-two-way</code>.
+            </p>
+            <h3 class="subheading">arduino/hybrid-starter/hybrid-starter.ino</h3>
+            <pre><code>#include &lt;SimpleWebSerial.h&gt;
+
+SimpleWebSerial WebSerial;
+
+const int buttonPin = 2;     // button to GND, internal pull-up
+const int ledPin = 9;        // PWM pin with 220 Ω resistor
+
+bool lastButton = HIGH;
+int presses = 0;
+
+void onBrightness(JSONVar data) {
+  analogWrite(ledPin, constrain((int) data, 0, 255));
+}
+
+void onHello(JSONVar data) {
+  WebSerial.send("presses", presses);  // resync after a page reload
+}
+
+void setup() {
+  Serial.begin(57600);
+  pinMode(buttonPin, INPUT_PULLUP);
+  pinMode(ledPin, OUTPUT);
+  WebSerial.on("brightness", onBrightness);
+  WebSerial.on("hello", onHello);
+}
+
+void loop() {
+  WebSerial.check();
+
+  bool button = digitalRead(buttonPin);
+  if (lastButton == HIGH &amp;&amp; button == LOW) {   // pressed now
+    presses++;
+    WebSerial.send("presses", presses);
+  }
+  lastButton = button;
+  delay(10);                                    // simple debounce
+}</code></pre>
+            <h3 class="subheading">web/js/main.js</h3>
+            <pre><code>const connection = SimpleWebSerial.setupSerialConnection({
+  requestElement: "connect-button",
+  baudRate: 57600,
+});
+
+const counter = document.querySelector("#presses");
+const slider = document.querySelector("#brightness");
+
+function showPresses(value) {
+  counter.textContent = value;
+  document.body.classList.toggle("is-even", value % 2 === 0);
+}
+
+connection.on("presses", showPresses);
+
+slider.addEventListener("input", () =&gt; {
+  if (connection.ready()) connection.send("brightness", Number(slider.value));
+});
+
+// Simulation: the space bar acts as the physical button
+let fakePresses = 0;
+document.addEventListener("keydown", (event) =&gt; {
+  if (event.code === "Space") showPresses(++fakePresses);
+});</code></pre>
+          </section>
+
+          <section class="lesson" id="appendix-b">
+            <p class="eyebrow">Appendix B</p>
+            <h2>Function reference</h2>
+            <div class="table-wrap">
+              <table class="data-table">
+                <tr>
+                  <th>Side</th>
+                  <th>Function</th>
+                  <th>What it does</th>
+                </tr>
+                <tr>
+                  <td>Arduino</td>
+                  <td><code>SimpleWebSerial WebSerial;</code></td>
+                  <td>Creates the library object.</td>
+                </tr>
+                <tr>
+                  <td>Arduino</td>
+                  <td><code>WebSerial.send(name, value)</code></td>
+                  <td>Sends an event to the page.</td>
+                </tr>
+                <tr>
+                  <td>Arduino</td>
+                  <td><code>WebSerial.on(name, callback)</code></td>
+                  <td>Runs <code>callback(JSONVar data)</code> when the page sends that event.</td>
+                </tr>
+                <tr>
+                  <td>Arduino</td>
+                  <td><code>WebSerial.check()</code></td>
+                  <td>Reads incoming messages; call it every loop.</td>
+                </tr>
+                <tr>
+                  <td>JS</td>
+                  <td><code>SimpleWebSerial.setupSerialConnection(options)</code></td>
+                  <td>
+                    Creates the connection. Options:
+                    <code>requestElement</code> (button id),
+                    <code>baudRate</code> (default <code>57600</code>),
+                    <code>logIncomingSerialData</code>,
+                    <code>logOutgoingSerialData</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td>JS</td>
+                  <td><code>connection.on(name, callback)</code></td>
+                  <td>Runs <code>callback(value)</code> when the board sends that event.</td>
+                </tr>
+                <tr>
+                  <td>JS</td>
+                  <td><code>connection.send(name, value)</code></td>
+                  <td>Sends an event to the board.</td>
+                </tr>
+                <tr>
+                  <td>JS</td>
+                  <td><code>connection.ready()</code></td>
+                  <td>Returns <code>true</code> when the port is open.</td>
+                </tr>
+                <tr>
+                  <td>JS</td>
+                  <td><code>connection.removeListener(name, callback)</code></td>
+                  <td>Stops listening to an event.</td>
+                </tr>
+              </table>
+            </div>
+          </section>
+
+          <section class="lesson" id="appendix-c">
+            <p class="eyebrow">Appendix C</p>
+            <h2>References</h2>
+            <ul>
+              <li>
+                SimpleWebSerial (Arduino library and documentation):
+                <a
+                  href="https://github.com/fmgrafikdesign/simplewebserial-arduino-library"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >github.com/fmgrafikdesign/simplewebserial-arduino-library</a
+                >
+              </li>
+              <li>
+                Web Serial API, Chrome for Developers:
+                <a
+                  href="https://developer.chrome.com/docs/capabilities/serial"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >developer.chrome.com/docs/capabilities/serial</a
+                >
+              </li>
+              <li>
+                Browser support:
+                <a
+                  href="https://caniuse.com/web-serial"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >caniuse.com/web-serial</a
+                >
+              </li>
+              <li>
+                Makeability Lab, Physical Computing: Web Serial:
+                <a
+                  href="https://makeabilitylab.github.io/physcomp/communication/web-serial"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >makeabilitylab.github.io/physcomp</a
+                >
+              </li>
+              <li>
+                ITP NYU, p5.webserial labs:
+                <a
+                  href="https://itp.nyu.edu/physcomp/category/serial-communication/asynchronous-serial/p5-webserial"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  >itp.nyu.edu/physcomp</a
+                >
+              </li>
+              <li>
+                Ishii, H., &amp; Ullmer, B. (1997). <em>Tangible Bits.</em> CHI
+                '97.
+              </li>
+            </ul>
+          </section>
+
+          <footer class="guide-footer">
+            <span>Multimedia Technologies I · ERam School of Arts</span>
+          </footer>
+        </main>
+      </div>
+    </div>
+  </body>
+</html>

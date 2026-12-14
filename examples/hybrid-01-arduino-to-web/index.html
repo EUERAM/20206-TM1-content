@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hybrid 01 — Arduino to web</title>
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Turn the knob</h1>
+      <p>Level: <strong id="level">–</strong></p>
+      <button id="connect-button">Connect</button>
+    </main>
+
+    <script src="js/simple-web-serial.min.js"></script>
+    <script>
+      const connection = SimpleWebSerial.setupSerialConnection({
+        requestElement: "connect-button", // the button that opens the port picker
+        baudRate: 57600,
+      });
+
+      // "level" arrives from the Arduino as a number from 0 to 100
+      connection.on("level", (value) => {
+        document.querySelector("#level").textContent = value;
+        document.body.style.backgroundColor = `hsl(250, 80%, ${value}%)`;
+      });
+    </script>
+  </body>
+</html>
